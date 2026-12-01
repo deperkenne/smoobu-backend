@@ -4,5 +4,15 @@ target/*
 !target/*.jar
 .git/
 .idea/
-.env
+.env*
 *.iml
+.mvn
+*.log
+Dockerfile
+docker-compose.yml
+README.md
+.claude
+.gitignore
+CLAUDE.md
+.mcp.json
+build/
