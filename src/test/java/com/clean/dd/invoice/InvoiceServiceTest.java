@@ -77,9 +77,9 @@ class InvoiceServiceTest {
 		ReflectionTestUtils.setField(property, "id", UUID.randomUUID());
 	}
 
-	private Reservation reservation(long id, String bookingNumber, BigDecimal price, LocalDate checkIn) {
+	private Reservation reservation(long id, String bookingNumber, BigDecimal price, LocalDate checkOut) {
 		Reservation r = Reservation.create(property, "101", price, bookingNumber,
-				checkIn, null, checkIn.plusDays(2), "Booking.com", "CONFIRMED");
+				checkOut.minusDays(2), null, checkOut, "Booking.com", "CONFIRMED");
 		ReflectionTestUtils.setField(r, "id", id);
 		return r;
 	}
@@ -125,8 +125,8 @@ class InvoiceServiceTest {
 		assertThat(sunday.bookingReference()).isEqualTo("BK-SUN");
 		assertThat(sunday.propertyName()).isEqualTo("Loft");
 		assertThat(sunday.roomNumber()).isEqualTo("101");
-		assertThat(sunday.arrivalDate()).isEqualTo(SUNDAY);
-		assertThat(sunday.departureDate()).isEqualTo(SUNDAY.plusDays(2));
+		assertThat(sunday.arrivalDate()).isEqualTo(SUNDAY.minusDays(2));
+		assertThat(sunday.departureDate()).isEqualTo(SUNDAY);
 		assertThat(sunday.basePrice()).isEqualByComparingTo("45.00");
 		assertThat(sunday.sundaySurcharge()).isEqualByComparingTo("10.00");
 		assertThat(sunday.lineTotal()).isEqualByComparingTo("55.00");
@@ -248,18 +248,24 @@ class InvoiceServiceTest {
 	}
 
 	@Test
-	void listByOwner_returnsSummaries() {
-		Invoice invoice = Invoice.create(owner, NOVEMBER, new BigDecimal("100.00"));
-		ReflectionTestUtils.setField(invoice, "id", 7L);
+	void listByOwner_recalculatesCurrentMonthOnly() {
+		Invoice november = Invoice.create(owner, NOVEMBER, new BigDecimal("100.00"));
+		ReflectionTestUtils.setField(november, "id", 7L);
+		Invoice october = Invoice.create(owner, YearMonth.of(2026, 10), new BigDecimal("55.00"));
+		ReflectionTestUtils.setField(october, "id", 6L);
 		when(ownerRepository.findById(ownerId)).thenReturn(Optional.of(owner));
-		when(invoiceRepository.findByOwnerIdOrderByBillingMonthDesc(ownerId)).thenReturn(List.of(invoice));
+		when(invoiceRepository.findByOwnerIdOrderByBillingMonthDesc(ownerId)).thenReturn(List.of(november, october));
+		reservationsOfNovember(List.of(reservation(1L, "BK-SUN", new BigDecimal("45.00"), SUNDAY)));
+		when(invoiceLineRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
 		List<InvoiceSummaryResponse> result = invoiceService.listByOwner(ADMIN, ownerId);
 
-		assertThat(result).hasSize(1);
-		assertThat(result.getFirst().id()).isEqualTo(7L);
-		assertThat(result.getFirst().invoiceNumber()).isEqualTo("F-2026-11-" + ownerId);
-		assertThat(result.getFirst().total()).isEqualByComparingTo("100.00");
+		assertThat(result).extracting(InvoiceSummaryResponse::id).containsExactly(7L, 6L);
+		assertThat(result.get(0).invoiceNumber()).isEqualTo("F-2026-11-" + ownerId);
+		assertThat(result.get(0).total()).isEqualByComparingTo("55.00");
+		assertThat(result.get(1).total()).isEqualByComparingTo("55.00");
+		verify(invoiceLineRepository).deleteByInvoiceId(7L);
+		verify(invoiceLineRepository, never()).deleteByInvoiceId(6L);
 	}
 
 	@Test
@@ -271,20 +277,42 @@ class InvoiceServiceTest {
 	}
 
 	@Test
-	void get_returnsHeaderAndLines() {
-		Invoice invoice = Invoice.create(owner, NOVEMBER, new BigDecimal("55.00"));
-		ReflectionTestUtils.setField(invoice, "id", 7L);
+	void get_whenMonthIsOver_returnsStoredLines() {
+		Invoice invoice = Invoice.create(owner, YearMonth.of(2026, 10), new BigDecimal("55.00"));
+		ReflectionTestUtils.setField(invoice, "id", 6L);
 		InvoiceLine line = InvoiceLine.create(invoice,
-				reservation(1L, "BK-SUN", new BigDecimal("45.00"), SUNDAY), new BigDecimal("10.00"));
+				reservation(1L, "BK-OCT", new BigDecimal("45.00"), LocalDate.of(2026, 10, 4)), new BigDecimal("10.00"));
+		when(invoiceRepository.findWithOwnerById(6L)).thenReturn(Optional.of(invoice));
+		when(invoiceLineRepository.findByInvoiceIdOrderByCheckIn(6L)).thenReturn(List.of(line));
+
+		InvoiceResponse response = invoiceService.get(ADMIN, 6L);
+
+		assertThat(response.invoice().id()).isEqualTo(6L);
+		assertThat(response.lines()).hasSize(1);
+		assertThat(response.lines().getFirst().bookingReference()).isEqualTo("BK-OCT");
+		assertThat(response.lines().getFirst().lineTotal()).isEqualByComparingTo("55.00");
+		verify(invoiceLineRepository, never()).deleteByInvoiceId(any());
+	}
+
+	@Test
+	void get_whenMonthIsCurrent_recalculatesWithCurrentReservations() {
+		Invoice invoice = Invoice.create(owner, NOVEMBER, new BigDecimal("45.00"));
+		ReflectionTestUtils.setField(invoice, "id", 7L);
 		when(invoiceRepository.findWithOwnerById(7L)).thenReturn(Optional.of(invoice));
-		when(invoiceLineRepository.findByInvoiceIdOrderByCheckIn(7L)).thenReturn(List.of(line));
+		reservationsOfNovember(List.of(
+				reservation(1L, "BK-SUN", new BigDecimal("45.00"), SUNDAY),
+				reservation(2L, "BK-NEW", new BigDecimal("55.50"), TUESDAY)));
+		when(invoiceLineRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
 		InvoiceResponse response = invoiceService.get(ADMIN, 7L);
 
 		assertThat(response.invoice().id()).isEqualTo(7L);
-		assertThat(response.lines()).hasSize(1);
-		assertThat(response.lines().getFirst().bookingReference()).isEqualTo("BK-SUN");
-		assertThat(response.lines().getFirst().lineTotal()).isEqualByComparingTo("55.00");
+		assertThat(response.invoice().total()).isEqualByComparingTo("110.50");
+		assertThat(response.lines()).extracting(InvoiceLineResponse::bookingReference)
+				.containsExactly("BK-SUN", "BK-NEW");
+		InOrder inOrder = inOrder(invoiceLineRepository);
+		inOrder.verify(invoiceLineRepository).deleteByInvoiceId(7L);
+		inOrder.verify(invoiceLineRepository).findUninvoicedReservations(any(), any(), any(), any());
 	}
 
 	@Test
@@ -317,7 +345,7 @@ class InvoiceServiceTest {
 
 	@Test
 	void get_asOwningCustomer_returnsInvoice() {
-		Invoice invoice = Invoice.create(owner, NOVEMBER, new BigDecimal("55.00"));
+		Invoice invoice = Invoice.create(owner, YearMonth.of(2026, 10), new BigDecimal("55.00"));
 		ReflectionTestUtils.setField(invoice, "id", 7L);
 		when(invoiceRepository.findWithOwnerById(7L)).thenReturn(Optional.of(invoice));
 		when(invoiceLineRepository.findByInvoiceIdOrderByCheckIn(7L)).thenReturn(List.of());
