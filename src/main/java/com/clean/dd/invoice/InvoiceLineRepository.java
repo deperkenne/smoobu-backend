@@ -20,14 +20,15 @@ public interface InvoiceLineRepository extends JpaRepository<InvoiceLine, Long> 
 	void deleteByInvoiceId(@Param("invoiceId") Long invoiceId);
 
 	/**
-	 * Réservations à facturer : du propriétaire, du statut donné (casse ignorée), arrivant dans [start, end],
-	 * et jamais facturées (une réservation n'apparaît que dans une seule facture).
+	 * Réservations à facturer : du propriétaire, du statut donné (casse ignorée), dont le départ tombe dans
+	 * [start, end] (le ménage a lieu au départ), et jamais facturées (une réservation n'apparaît que dans une
+	 * seule facture).
 	 */
 	@Query("""
 			select r from Reservation r
 			where r.property.owner.id = :ownerId
 			  and upper(r.status) = :status
-			  and r.checkIn between :start and :end
+			  and r.checkOut between :start and :end
 			  and not exists (select 1 from InvoiceLine l where l.reservation = r)
 			order by r.checkIn
 			""")
