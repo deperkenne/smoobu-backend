@@ -51,8 +51,8 @@ class InvoiceIntegrationTest {
 		createOwner("INV-0002", OTHER);
 
 		simulate(
-				// retenues : novembre, CONFIRMED (casse ignorée) ; 2026-11-08 est un dimanche
-				simulateBody(LOFT, "101", "INV-BK-SUN", "2026-11-08", "2026-11-10", "confirmed"),
+				// retenues : départ en novembre, CONFIRMED (casse ignorée) ; 2026-11-08 est un dimanche
+				simulateBody(LOFT, "101", "INV-BK-SUN", "2026-11-06", "2026-11-08", "confirmed"),
 				simulateBody(LOFT, "2B", "INV-BK-TUE", "2026-11-10", "2026-11-12", "CONFIRMED"),
 				// exclues : décembre, autre statut, autre propriétaire
 				simulateBody(LOFT, "101", "INV-BK-DEC", "2026-12-01", "2026-12-03", "CONFIRMED"),
@@ -71,7 +71,7 @@ class InvoiceIntegrationTest {
 				.andExpect(jsonPath("$.lines", hasSize(2)))
 				.andExpect(jsonPath("$.lines[0].bookingReference").value("INV-BK-SUN"))
 				.andExpect(jsonPath("$.lines[0].roomNumber").value("101"))
-				.andExpect(jsonPath("$.lines[0].arrivalDate").value("2026-11-08"))
+				.andExpect(jsonPath("$.lines[0].departureDate").value("2026-11-08"))
 				.andExpect(jsonPath("$.lines[0].basePrice").value(45.0))
 				.andExpect(jsonPath("$.lines[0].sundaySurcharge").value(10.0))
 				.andExpect(jsonPath("$.lines[0].lineTotal").value(55.0))
@@ -122,12 +122,14 @@ class InvoiceIntegrationTest {
 	void generate_includesFirstAndLastDayOfMonthOnly() throws Exception {
 		String ownerId = createOwner("INV-0005", LOFT);
 		simulate(
-				// 2026-10-31 : veille du mois, exclue
-				simulateBody(LOFT, "101", "INV-BK-OCT31", "2026-10-31", "2026-11-02", "CONFIRMED"),
-				// 2026-11-01 : premier jour, et un dimanche
-				simulateBody(LOFT, "101", "INV-BK-NOV01", "2026-11-01", "2026-11-03", "CONFIRMED"),
-				// 2026-11-30 : dernier jour
-				simulateBody(LOFT, "101", "INV-BK-NOV30", "2026-11-30", "2026-12-02", "CONFIRMED"))
+				// départ 2026-10-31 : veille du mois, exclue
+				simulateBody(LOFT, "101", "INV-BK-OCT31", "2026-10-29", "2026-10-31", "CONFIRMED"),
+				// départ 2026-11-01 : premier jour, et un dimanche (arrivée en octobre)
+				simulateBody(LOFT, "101", "INV-BK-NOV01", "2026-10-30", "2026-11-01", "CONFIRMED"),
+				// départ 2026-11-30 : dernier jour
+				simulateBody(LOFT, "101", "INV-BK-NOV30", "2026-11-28", "2026-11-30", "CONFIRMED"),
+				// arrivée en novembre mais départ en décembre : facturée en décembre
+				simulateBody(LOFT, "101", "INV-BK-DEC04", "2026-11-30", "2026-12-04", "CONFIRMED"))
 				.andExpect(status().isOk());
 
 		generate(ownerId, "2026-11")
