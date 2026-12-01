@@ -1,34 +1,15 @@
 name: CI/CD
 on:
   push:
-    branches: [main, develop]
+    # ses branches [main,develop et release/**] doivent etre bloquer par le branche protection pour eviter les developpeur a faire
+    # des push directement depuis leur post
+    branches: [main, develop,"release/**",feat/reservation]
   pull_request:
     branches: [main, "release/**"]
 
 jobs:
   test:
     runs-on: ubuntu-latest
-
-    # ── À RÉACTIVER quand les tests d'intégration existeront ──────────────────
-    # Base de données jetable, démarrée uniquement pour les tests de ce job
-    # puis détruite avec lui. Les identifiants ci-dessous ne protègent que ce
-    # conteneur éphémère : ce ne sont pas des secrets.
-    # services:
-    #   postgres:
-    #     image: postgres:17
-    #     env:
-    #       POSTGRES_DB: stock_test
-    #       POSTGRES_USER: ci
-    #       POSTGRES_PASSWORD: ci
-    #     ports:
-    #       - 5432:5432
-    #     # Les tests ne démarrent que lorsque la base accepte les connexions
-    #     options: >-
-    #       --health-cmd "pg_isready -U ci -d stock_test"
-    #       --health-interval 5s
-    #       --health-timeout 5s
-    #       --health-retries 10
-
     steps:
      - name: Récupérer le code source
        uses: actions/checkout@v5
@@ -39,33 +20,9 @@ jobs:
          distribution: temurin
          java-version: '21'
          cache: maven           # réutilise les dépendances téléchargées lors des exécutions précédentes
-
-     # Pour l'instant : on produit uniquement le JAR, sans exécuter les tests.
-     # -DskipTests compile quand même les classes de test (une erreur de
-     # compilation dans src/test fait donc échouer le job), mais ne les lance pas.
-     - name: Produire le JAR (tests désactivés)
-       run: mvn -B -ntp clean package -DskipTests
-
-     # ── À RÉACTIVER quand les tests existeront (remplace l'étape ci-dessus) ──
-     # - name: Lancer les tests et produire le JAR
-     #   # Pointe l'application vers le conteneur postgres. Ces variables ont
-     #   # priorité sur application.yml et application-test.yml.
-     #   env:
-     #     SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/stock_test
-     #     SPRING_DATASOURCE_USERNAME: ci
-     #     SPRING_DATASOURCE_PASSWORD: ci
-     #   run: mvn -B -ntp clean verify
-
-     - name: Transmettre le JAR au job build
-        # Le job build tourne sur une autre machine : sans cet envoi, il ne trouverait
-        # pas le JAR. On transmet exactement celui qui vient de passer les tests.
-       uses: actions/upload-artifact@v4
-       with:
-         name: app-jar                  # même nom que dans le download-artifact du job build
-         path: target/*.jar
-         if-no-files-found: error       # échoue ici si aucun JAR n'a été produit
-         retention-days: 1              # inutile de le garder plus longtemps
-
+     #  etant donner que nous sommes dans la CI alors on lance uniquement les tests unitaire
+     - name: lance uniquement les test unitaire
+       run: mvn test
   # ───────────────────────────────────────────────────────────────────────────
   build:
     needs: test
@@ -81,11 +38,6 @@ jobs:
     steps:
       - name: Récupérer le code source
         uses: actions/checkout@v5
-      - name: Récupérer le jar testé par le job test
-        uses: actions/download-artifact@v4
-        with:
-          name: app-jar
-          path: target           # le Dockerfile copie target/management-*.jar
       - name: Calculer le nom de l'image
         id: name
         # Le registre exige un nom en minuscules
@@ -99,7 +51,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}    # jeton temporaire fourni par GitHub, aucun mot de passe stocké
-
       - name: Construire l'image (et la publier si on est sur main)
         id: build
         uses: docker/build-push-action@v6
