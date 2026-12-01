@@ -2,6 +2,7 @@ package com.clean.dd.reservation;
 
 import com.clean.dd.common.NotFoundException;
 import com.clean.dd.customer.Customer;
+import com.clean.dd.job.CleaningJobService;
 import com.clean.dd.owner.Owner;
 import com.clean.dd.owner.Property;
 import com.clean.dd.owner.PropertyRepository;
@@ -51,6 +52,8 @@ class ReservationServiceTest {
 	private PropertyRepository propertyRepository;
 	@Mock
 	private RoomRepository roomRepository;
+	@Mock
+	private CleaningJobService cleaningJobService;
 
 	@InjectMocks
 	private ReservationService reservationService;
@@ -294,6 +297,21 @@ class ReservationServiceTest {
 		assertThat(existing.getChannel()).isEqualTo("Booking.com");
 		verifyNoInteractions(propertyRepository, roomRepository);
 		verify(reservationRepository, never()).save(any());
+		verify(cleaningJobService).cancelFor(existing);
+		verify(cleaningJobService, never()).planFor(any());
+	}
+
+	@Test
+	void simulate_plansCleaningJobOfEachSavedReservation() {
+		propertyAndRoomFound();
+		saveReturnsArgument();
+
+		reservationService.simulate(List.of(request("6041336634", ARRIVAL, DEPARTURE, "confirmed")));
+
+		ArgumentCaptor<Reservation> planned = ArgumentCaptor.forClass(Reservation.class);
+		verify(cleaningJobService).planFor(planned.capture());
+		assertThat(planned.getValue().getBookingNumber()).isEqualTo("6041336634");
+		verify(cleaningJobService, never()).cancelFor(any());
 	}
 
 	@Test
@@ -302,7 +320,7 @@ class ReservationServiceTest {
 
 		assertThat(reservationService.simulate(List.of(withStatus("6041336634", "CANCELLED")))).isEmpty();
 		verify(reservationRepository, never()).save(any());
-		verifyNoInteractions(propertyRepository, roomRepository);
+		verifyNoInteractions(propertyRepository, roomRepository, cleaningJobService);
 	}
 
 	@Test
