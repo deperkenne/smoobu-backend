@@ -35,6 +35,17 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 			""")
 	List<Reservation> findByStatusAndAccount(@Param("status") String status, @Param("accountId") String accountId);
 
+	/** Dates d'arrivée des réservations non annulées d'une chambre, triées. */
+	@Query("""
+			select r.checkIn from Reservation r
+			where r.property.id = :propertyId and r.roomNumber = :roomNumber
+			  and (r.status is null or r.status <> :cancelled)
+			order by r.checkIn
+			""")
+	List<LocalDate> findCheckInsOfRoom(@Param("propertyId") UUID propertyId,
+									   @Param("roomNumber") String roomNumber,
+									   @Param("cancelled") String cancelled);
+
 	/** Réservations du logement qui chevauchent [from, to] ; chaque borne est facultative. */
 	@Query("""
 			select r from Reservation r
