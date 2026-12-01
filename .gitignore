@@ -34,3 +34,6 @@ build/
 
 ### Secrets ###
 .env
+.claude/agents/
+.CLAUDE.md
+.mcp.json
