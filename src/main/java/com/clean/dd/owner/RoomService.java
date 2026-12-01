@@ -47,7 +47,7 @@ public class RoomService {
 
 	private Property findProperty(Caller caller, UUID propertyId) {
 		return propertyRepository.findById(propertyId)
-				.filter(p -> caller.canAccess(p.getOwner().getCustomer()))
+				.filter(p -> caller.canAccess(p.getCustomer()))
 				.orElseThrow(() -> new NotFoundException("Logement introuvable : " + propertyId));
 	}
 }

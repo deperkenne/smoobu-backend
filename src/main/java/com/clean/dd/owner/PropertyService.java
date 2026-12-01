@@ -87,7 +87,7 @@ public class PropertyService {
 	@Transactional(readOnly = true)
 	public PropertyResponse get(Caller caller, UUID id) {
 		return propertyRepository.findById(id)
-				.filter(p -> caller.canAccess(p.getOwner().getCustomer()))
+				.filter(p -> caller.canAccess(p.getCustomer()))
 				.map(PropertyResponse::from)
 				.orElseThrow(() -> new NotFoundException("Logement introuvable : " + id));
 	}
