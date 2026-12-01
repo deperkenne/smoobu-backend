@@ -35,6 +35,7 @@ public class AgentService {
 		if (users.existsByEmailIgnoreCase(email)) {
 			throw new EmailAlreadyUsedException(email);
 		}
+		// create agent
 		String keycloakId = keycloak.createAgent(req.firstName(), req.lastName(), email);
 		try {
 			User agent = User.create(customer, keycloakId, email,

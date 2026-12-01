@@ -1,9 +1,15 @@
 package com.clean.dd.customer;
 
 import com.clean.dd.customer.dto.CustomerResponse;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import com.clean.dd.owner.dto.CreateOwnerRequest;
+import com.clean.dd.owner.dto.OwnerResponse;
+import com.clean.dd.shared.security.AuthenticatedCustomer;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -22,4 +28,11 @@ public class CustomerController {
 	public List<CustomerResponse> listAll() {
 		return customerService.listAll();
 	}
+
+	@PostMapping("/onboarding")
+	@ResponseStatus(HttpStatus.CREATED)
+	public Customer create(@AuthenticationPrincipal Jwt jwt) {
+		return customerService.onboard(jwt);
+	}
+
 }

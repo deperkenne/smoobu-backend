@@ -1,7 +1,10 @@
 package com.clean.dd.shared.keycloak;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
@@ -9,7 +12,9 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +27,11 @@ public class KeycloakAdminClient {
 
 	private RestClient http = RestClient.create();
 	private final KeycloakAdminProperties props;
+	private String cachedToken;
+	private Instant tokenExpiresAt = Instant.EPOCH;
+	private String rolesClientUuid;
+
+
 
 	public KeycloakAdminClient(KeycloakAdminProperties props) {
 		this.props = props;
@@ -109,6 +119,12 @@ public class KeycloakAdminClient {
 				.toBodilessEntity();
 	}
 
+
+	public void assignClientRole(String userId, String roleName) {
+		String token = adminToken();   // ← le nom de votre méthode qui récupère le token
+		assignClientRole(token, userId, roleName);
+	}
+
 	// (4) E-mail d'invitation : l'agent choisit son mot de passe et vérifie son e-mail
 	private void sendInvitation(String token, String userId) {
 		authed(token).put()
@@ -150,6 +166,56 @@ public class KeycloakAdminClient {
 
 	private String admin(String path) {
 		return props.serverUrl() + "/admin/realms/{realm}" + path;
+	}
+
+	/** Crée l'organisation, ou renvoie celle qui existe déjà (reprise après un appel interrompu). */
+	public String createOrganization(String name) {
+		String token = adminToken();
+		try {
+			ResponseEntity<Void> response = authed(token).post()
+				.uri("/admin/realms/{realm}/organizations", props.realm())
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of(
+					"name", name,
+					"alias", name,
+					"enabled", true,
+					// Keycloak exige au moins un domaine, unique par organisation
+					"domains", List.of(Map.of("name", name + ".ddclean.local", "verified", false))))
+				.retrieve()
+				.toBodilessEntity();
+
+			String location = response.getHeaders().getLocation().getPath();
+			return location.substring(location.lastIndexOf('/') + 1);
+		} catch (HttpClientErrorException.Conflict e) {
+			return findOrganizationId(token, name);
+		}
+	}
+
+	private String findOrganizationId(String token, String name) {
+		List<Map<String, Object>> orgs = authed(token).get()
+			.uri("/admin/realms/{realm}/organizations?search={name}&exact=true", props.realm(), name)
+			.retrieve()
+			.body(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
+		if (orgs == null || orgs.isEmpty()) {
+			throw new IllegalStateException("Organisation Keycloak introuvable : " + name);
+		}
+		return (String) orgs.getFirst().get("id");
+	}
+
+
+	public void addOrganizationMember(String orgId, String userId) {
+		http.post()
+			.uri("/admin/realms/{realm}/organizations/{orgId}/members", props.realm(), orgId)
+			.headers(h -> h.setBearerAuth(adminToken()))
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(userId)
+			.retrieve()
+			.onStatus(status -> status.value() == 409, (req, res) -> { /* déjà membre : OK */ })
+			.onStatus(status -> status.value() == 404, (req, res) -> {
+				throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+					"Organisation " + orgId + " ou utilisateur " + userId + " introuvable dans Keycloak");
+			})
+			.toBodilessEntity();
 	}
 
 
