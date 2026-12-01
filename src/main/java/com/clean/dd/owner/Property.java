@@ -1,5 +1,6 @@
 package com.clean.dd.owner;
 
+import com.clean.dd.customer.Customer;
 import com.clean.dd.user.User;
 import jakarta.persistence.*;
 
@@ -87,6 +88,8 @@ public class Property {
 
 	public UUID getId() { return id; }
 	public Owner getOwner() { return owner; }
+	/** Client du propriétaire (délégation, pour le contrôle d'accès). */
+	public Customer getCustomer() { return owner.getCustomer(); }
 	public String getName() { return name; }
 	public String getEmailLabel() { return emailLabel; }
 	public String getStreet() { return street; }

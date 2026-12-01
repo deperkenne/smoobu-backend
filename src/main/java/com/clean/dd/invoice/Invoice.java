@@ -1,5 +1,6 @@
 package com.clean.dd.invoice;
 
+import com.clean.dd.customer.Customer;
 import com.clean.dd.owner.Owner;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -9,7 +10,10 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.util.Objects;
 
-/** Facture mensuelle d'un propriétaire. Figée une fois générée : une seule par propriétaire et par mois. */
+/**
+ * Facture mensuelle d'un propriétaire, une seule par propriétaire et par mois.
+ * Recalculée tant que son mois est en cours, figée ensuite.
+ */
 @Entity
 @Table(name = "invoices",
 		uniqueConstraints = @UniqueConstraint(name = "uk_invoice_owner_month", columnNames = {"owner_id", "billing_month"}))
@@ -58,6 +62,8 @@ public class Invoice {
 
 	public Long getId() { return id; }
 	public Owner getOwner() { return owner; }
+	/** Client du propriétaire (délégation, pour le contrôle d'accès). */
+	public Customer getCustomer() { return owner.getCustomer(); }
 	public String getInvoiceNumber() { return invoiceNumber; }
 	public String getBillingMonth() { return billingMonth; }
 	public BigDecimal getTotal() { return total; }
