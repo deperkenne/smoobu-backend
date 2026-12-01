@@ -4,8 +4,18 @@ on:
     # ses branches [main,develop et release/**] doivent etre bloquer par le branche protection pour eviter les developpeur a faire
     # des push directement depuis leur post
     branches: [main, develop,"release/**",feat/reservation]
+    paths-ignore:
+      - ".gitignore"
+      - "**.md"
+      - "docs/**"
+      - "README.md"
   pull_request:
-    branches: [main, "release/**"]
+    branches: [main, develop, "release/**"]
+    paths-ignore:
+      - ".gitignore"
+      - "**.md"
+      - "docs/**"
+      - "README.md"
 
 jobs:
   test:
