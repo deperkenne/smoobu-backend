@@ -49,6 +49,7 @@ jobs:
       SSH_HOST: ${{ secrets.SSH_HOST }}
 
     steps:
+      - uses: actions/checkout@v4
       - name: Préparer l'accès sécurisé au serveur
         env:
           SERVER: ${{ vars.SSH_USER }}@${{ secrets.SSH_HOST }}
@@ -57,4 +58,4 @@ jobs:
           BACKEND_TAG: ${{ github.sha }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash ../scripts/ci-deploy.sh
+        run: bash .github/scripts/ci-deploy.sh
