@@ -32,7 +32,7 @@ jobs:
          cache: maven           # réutilise les dépendances téléchargées lors des exécutions précédentes
      #  etant donner que nous sommes dans la CI alors on lance uniquement les tests unitaire
      - name: lance uniquement les test unitaire
-       run: mvn test
+       run: mvn -B test -Dtest='!DdApplicationTests' -Dsurefire.failIfNoSpecifiedTests=false
   # ───────────────────────────────────────────────────────────────────────────
   build:
     needs: test
