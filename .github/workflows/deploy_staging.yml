@@ -1,3 +1,4 @@
+
 # ─────────────────────────────────────────────────────────────────────────────
 # MODÈLE DE DÉPLOIEMENT — utilisé à l'identique par staging, préproduction et production.
 #
@@ -53,6 +54,10 @@ jobs:
           SERVER: ${{ vars.SSH_USER }}@${{ secrets.SSH_HOST }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          BACKEND_TAG: ${{ github.sha }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/ci-deploy.sh
         # known_hosts : on se connecte uniquement au serveur attendu (protection contre l'usurpation)
         run: |
           install -m 700 -d ~/.ssh
