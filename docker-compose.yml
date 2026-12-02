@@ -1,37 +1,84 @@
 services:
-  pipeline:
-    image: ghcr.io/deperkenne/smoobu_pipeline:latest  # publiée par le CI à chaque push sur main
-    container_name: smoobu-pipeline
-    restart: unless-stopped  # relancé automatiquement après un redémarrage de la VM
-    env_file: .env  # secrets : copiez .env.example en .env (jamais commité)
+  # PostgreSQL pour Keycloak
+  postgres-keycloak:
+    image: ${POSTGRES_IMAGE}
+    container_name: postgres-keycloak
     environment:
-      SPRING_BOOT_URL: http://backend:8080  # le backend est joint par son nom de service Docker
-    depends_on:
-      backend:
-        condition: service_started
-    extra_hosts:
-      - "host.docker.internal:host-gateway"  # = la VM elle-même
+      POSTGRES_DB: ${KC_POSTGRES_DB}
+      POSTGRES_USER: ${KC_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${KC_POSTGRES_PASSWORD}
     volumes:
-      - pipeline-data:/data  # garde pipeline_blocked.json entre deux redémarrages
+      - postgres_keycloak_data:/var/lib/postgresql/data
+    networks:
+      - keycloak-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U keycloak" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
+  Keycloak:
+    image: ${KEYCLOAK_IMAGE}
+    container_name: keycloak
+    environment:
+      # Database
+      KC_DB: postgres
+      KC_DB_URL: ${KC_DB_URL}
+      KC_DB_USERNAME: ${KC_POSTGRES_USER}
+      KC_DB_PASSWORD: ${KC_POSTGRES_PASSWORD}
+      # Keycloak Admin
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HTTP_RELATIVE_PATH: /auth                 # Keycloak vit sous /auth
+      KC_HOSTNAME: https://${DOMAIN}/auth          #  l'adresse publique complète, avec /auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+    command:
+      - start-dev
+    depends_on:
+        postgres-keycloak:
+          condition: service_healthy
+    networks:
+        - keycloak-network
+    healthcheck:
+       test:  ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
+       interval: 30s
+       timeout: 10s
+       retries: 5
+       start_period: 60s
+
+  caddy:
+    image: ${CADDY_IMAGE}
+    container_name: caddy
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+       - "80:80"
+       - "443:443"
+    volumes:
+       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+       - caddy_data:/data
+       - caddy_config:/config
+    networks:
+       - keycloak-network
   backend:
-    build: .  # Dockerfile de smoobu-backend
-    container_name: smoobu-backend
+    image: ${BACKEND_IMAGE}
+    container_name: backend
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod  # pas de logs SQL comme en dev
       SPRING_JPA_HIBERNATE_DDL_AUTO: update  # Hibernate crée les tables (aucun outil de migration pour l'instant)
-      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
-      DB_USERNAME: ${POSTGRES_USER}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_URL: ${B_DB_URL}
+      DB_USERNAME: ${B_POSTGRES_USER}
+      DB_PASSWORD: ${B_POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy  # attend que Postgres accepte les connexions
-    ports:
-      - "8080:8080"
+    networks:
+      - keycloak-network
 
   postgres:
-    image: postgres:17
+    image: ${B_POSTGRES_IMAGE}
     container_name: smoobu-postgres
     restart: unless-stopped
     environment:
@@ -43,11 +90,16 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    ports:
-      - "127.0.0.1:5433:5432"  # accès local uniquement ; 5433 car un Postgres tourne déjà sur 5432 de l'hôte
     volumes:
       - postgres-data:/var/lib/postgresql/data  # les données survivent aux redémarrages
+    networks:
+      - keycloak-network
 
 volumes:
-  pipeline-data:
   postgres-data:
+  postgres_keycloak_data:
+  caddy_data:
+  caddy_config:
+networks:
+  keycloak-network:
+    driver: bridge
