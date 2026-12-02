@@ -40,18 +40,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write          # nécessaire pour publier l'image dans le registre GitHub
-    outputs:
-      # Référence IMMUABLE de l'image (son empreinte sha256) transmise aux déploiements :
-      # staging, préproduction et production reçoivent exactement les mêmes octets.
-      image: ${{ steps.reference.outputs.image }}
+      packages: write  # nécessaire pour publier l'image dans le registre GitHub
+    env:
+      IMAGE: ${BACKEND_IMAGE}
     steps:
       - name: Récupérer le code source
         uses: actions/checkout@v5
-      - name: Calculer le nom de l'image
-        id: name
-        # Le registre exige un nom en minuscules
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
       - name: Préparer l'outil de construction Docker
         uses: docker/setup-buildx-action@v3
 
@@ -68,14 +63,9 @@ jobs:
           context: .
           push: true
           # Étiquette lisible par un humain : le commit exact qui a produit l'image
-          tags: ${{ steps.name.outputs.image }}:sha-${{ github.sha }}
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Mémoriser la référence immuable de l'image
-        id: reference
-        if: github.event_name == 'push'
-        run: echo "image=${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}" >> "$GITHUB_OUTPUT"
 
   # ───────────────────────────────────────────────────────────────────────────
   # ÉTAPE 2 — Staging : déploiement automatique dès que l'image est prête
