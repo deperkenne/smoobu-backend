@@ -1,3 +1,4 @@
+
 # ─────────────────────────────────────────────────────────────────────────────
 # MODÈLE DE DÉPLOIEMENT — utilisé à l'identique par staging, préproduction et production.
 #
@@ -53,34 +54,7 @@ jobs:
           SERVER: ${{ vars.SSH_USER }}@${{ secrets.SSH_HOST }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-        # known_hosts : on se connecte uniquement au serveur attendu (protection contre l'usurpation)
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          #printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # Récupération automatique et propre de l'empreinte du serveur distant
-      - name: Autoriser temporairement le serveur à télécharger l'image
-        env:
-          REGISTRY_TOKEN: ${{ github.token }}      # jeton valable uniquement le temps de ce déploiement
-        # Le jeton passe par l'entrée standard : il n'apparaît ni dans les logs ni dans la liste des processus
-        run: |
-          SERVER="$(printf '%s' "$SERVER" | tr -d '[:space:]')"
-          echo "$REGISTRY_TOKEN" | ssh -i ~/.ssh/id_deploy -p 23501 "$SERVER" "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
-
-      - name: Démarrer la nouvelle version
-        run: |
-          SERVER="$(printf '%s' "$SERVER" | tr -d '[:space:]')"
-          ssh -i ~/.ssh/id_deploy -p 23501 "$SERVER" \
-            "cd '$DEPLOY_DIR' && export IMAGE='$IMAGE' COMPOSE_FILE=kafka.yml && docker compose pull && docker compose -f kafka.yml up -d --remove-orphans"
-
-      - name: Retirer l'accès au registre du serveur
-        if: always()
-        run: |
-          SERVER="$(printf '%s' "$SERVER" | tr -d '[:space:]')"
-          ssh -i ~/.ssh/id_deploy -p 23501 "$SERVER" "docker logout ghcr.io"
-
-      - name: Vérifier que l'application répond (jusqu'à 2 minutes et 30 secondes)
-        run: |
-          SERVER="$(printf '%s' "$SERVER" | tr -d '[:space:]')"
-          ssh -i ~/.ssh/id_deploy -p 22545 "$SERVER" "for attempt in \$(seq 1 30); do curl -fsS '$HEALTH_URL' && exit 0; sleep 5; done; exit 1"
+          BACKEND_TAG: ${{ github.sha }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/ci-deploy.sh

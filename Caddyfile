@@ -1,0 +1,17 @@
+# Keycloak
+{$DOMAIN} {
+	# Tout ce qui commence par /auth → Keycloak
+	handle /auth* {
+		reverse_proxy keycloak:8080
+	}
+
+
+	# Tout le reste → l'application React
+	handle {
+		reverse_proxy frontend:8080
+	}
+
+	handle {
+	    reverse_proxy backend:8091
+	}
+}
