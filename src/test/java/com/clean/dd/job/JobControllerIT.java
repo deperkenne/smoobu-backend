@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class JobControllerIntegrationTest {
+class JobControllerIT {
 
 	private static final String LOFT = "Loft Routes Nürnberg";
 	private static final String AGENT_SUB = "agent-routes-sub";

@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class OwnerPropertyReservationIntegrationTest {
+class OwnerPropertyReservationIT {
 
 	private static final String LOFT = "Loft am Pegnitztal Nürnberg";
 	private static final String UNKNOWN_ID = "00000000-0000-0000-0000-000000000000";

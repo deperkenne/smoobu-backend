@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class InvoiceIntegrationTest {
+class InvoiceIT {
 
 	private static final String LOFT = "Loft Facture Nürnberg";
 	private static final String OTHER = "Studio Autre Fürth";

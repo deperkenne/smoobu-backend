@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class SecurityIntegrationTest {
+class SecurityIT {
 
 	private static final String ALICE = "sub-alice";
 	private static final String BOB = "sub-bob";
