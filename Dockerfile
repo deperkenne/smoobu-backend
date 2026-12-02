@@ -8,7 +8,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -DskipTests \
  && cp target/*.jar application.jar
 
-FROM eclipse-temurin:21-jre-alpine AS extract
+FROM eclipse-temurin:24-jre-alpine AS extract
 WORKDIR /builder
 COPY entrypoint.sh .
 COPY --from=build /src/application.jar .
