@@ -24,11 +24,11 @@ jobs:
      - name: Récupérer le code source
        uses: actions/checkout@v5
 
-     - name: Installer Java 21
+     - name: Installer Java 24
        uses: actions/setup-java@v5
        with:
          distribution: temurin
-         java-version: '21'
+         java-version: '24'
          cache: maven           # réutilise les dépendances téléchargées lors des exécutions précédentes
      #  etant donner que nous sommes dans la CI alors on lance uniquement les tests unitaire
      - name: lance uniquement les test unitaire
