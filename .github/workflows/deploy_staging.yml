@@ -57,4 +57,4 @@ jobs:
           BACKEND_TAG: ${{ github.sha }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash .github/scripts/ci-deploy.sh
+        run: bash ../scripts/ci-deploy.sh
