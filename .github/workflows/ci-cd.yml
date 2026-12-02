@@ -42,7 +42,7 @@ jobs:
       contents: read
       packages: write  # nécessaire pour publier l'image dans le registre GitHub
     env:
-      IMAGE: ${BACKEND_IMAGE}
+      IMAGE: ${{ vars.BACKEND_IMAGE }}
     steps:
       - name: Récupérer le code source
         uses: actions/checkout@v5
