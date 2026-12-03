@@ -1,7 +1,7 @@
 services:
   # PostgreSQL pour Keycloak
   postgres-keycloak:
-    image: ${POSTGRES_IMAGE}
+    image: ${KC_POSTGRES_IMAGE}
     container_name: postgres-keycloak
     environment:
       POSTGRES_DB: ${KC_POSTGRES_DB}
@@ -82,9 +82,9 @@ services:
     container_name: smoobu-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${B_POSTGRES_DB}
+      POSTGRES_USER: ${B_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${B_POSTGRES_PASSWORD}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
