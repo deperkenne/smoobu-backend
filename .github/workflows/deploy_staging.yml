@@ -47,7 +47,7 @@ jobs:
       DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
       SERVER: ${{ vars.SSH_USER }}@${{ secrets.SSH_HOST }}
       SSH_HOST: ${{ secrets.SSH_HOST }}
-
+      SSH_USER: ${{ vars.SSH_USER }}
     steps:
       - uses: actions/checkout@v4
       - name: Préparer l'accès sécurisé au serveur
