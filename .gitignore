@@ -33,7 +33,7 @@ build/
 .vscode/
 
 ### Secrets ###
-.env
+.env*
 .claude/agents/
 .CLAUDE.md
 .mcp.json
