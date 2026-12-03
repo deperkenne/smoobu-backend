@@ -1,8 +1,18 @@
+
+# CI/CD pipeline – smoobu-backend
+#
+# Flow:
+#   1. test     – compiles the project and runs unit tests
+#   2. build    – builds the Docker image and publishes it to GitHub Container Registry
+#   3. staging  – deploys the published image to the staging VM (develop branch only)
+
 name: CI/CD
 on:
+  # Runs after changes land on a long-lived branch (i.e. after a pull request is merged).
+  # These branches must be protected by branch protection rules so that developers
+  # cannot push to them directly from their workstations.
   push:
-    # ses branches [main,develop et release/**] doivent etre bloquer par le branche protection pour eviter les developpeur a faire
-    # des push directement depuis leur post
+    # Validates every pull request targeting a long-lived branch before it can be merged.
     branches: [main, develop,"release/**"]
     paths-ignore:
       - ".gitignore"
@@ -24,24 +34,25 @@ jobs:
        with:
          distribution: temurin
          java-version: '24'
-         cache: maven           # réutilise les dépendances téléchargées lors des exécutions précédentes
-     #  etant donner que nous sommes dans la CI alors on lance uniquement les tests unitaire
+         cache: maven           # Reuses Maven dependencies downloaded by previous runs
+      # Only unit tests run in CI. Integration tests (*IT) require external services
+      # such as a database and are executed separately.
      - name: lance uniquement les test unitaire
        run: mvn -B test
   # ───────────────────────────────────────────────────────────────────────────
   build:
     needs: test
-    name: Tests et construction de l'image
+    name: construction de l'image
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write  # nécessaire pour publier l'image dans le registre GitHub
+      packages: write  # Required to publish the image to GitHub Container Registry (ghcr.io)
     env:
       IMAGE: ${{ vars.BACKEND_IMAGE }}
     steps:
       - name: Récupérer le code source
         uses: actions/checkout@v5
-
+      # Buildx enables layer caching and advanced build features.
       - name: Préparer l'outil de construction Docker
         uses: docker/setup-buildx-action@v3
 
@@ -50,27 +61,26 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}    # jeton temporaire fourni par GitHub, aucun mot de passe stocké
+          password: ${{ secrets.GITHUB_TOKEN }}    # Short-lived token issued by GitHub for this run;
       - name: Construire l'image (et la publier si on est sur main)
         id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          # Étiquette lisible par un humain : le commit exact qui a produit l'image
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ───────────────────────────────────────────────────────────────────────────
-  # ÉTAPE 2 — Staging : déploiement automatique dès que l'image est prête
-  # ───────────────────────────────────────────────────────────────────────────
+  # STAGE 3 – Staging: automatic deployment once the image is published
+  # Runs only after a merge into develop, never on pull requests.
   staging:
     name: Staging
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     permissions:
-      packages: read           # le serveur doit pouvoir télécharger l'image
+      packages: read  # The server must be able to pull the image from ghcr.io
+    # Reusable deployment workflow, shared by staging, pre-production and production.
     uses: ./.github/workflows/deploy_staging.yml
     with:
       environment: staging
