@@ -40,6 +40,8 @@ fi
 # --- 2. Mise à jour de BACKEND_TAG dans le .env ----------------------
 echo "==> BACKEND_TAG=$BACKEND_TAG"
 if grep -q '^BACKEND_TAG=' "$ENV_FILE"; then
+  cd /home/userkenne/app
+  grep -n "BACKEND_" .env
   sed -i "s/^BACKEND_TAG=.*/BACKEND_TAG=$BACKEND_TAG/" "$ENV_FILE"
 else
   echo "BACKEND_TAG=$BACKEND_TAG" >> "$ENV_FILE"
