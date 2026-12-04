@@ -12,6 +12,8 @@ FROM eclipse-temurin:24-jre-alpine AS extract
 WORKDIR /builder
 COPY entrypoint.sh .
 COPY --from=build /src/application.jar .
+# Make the init script executable (Git on Windows does not preserve the exec bit)
+RUN chmod 755 /builder/entrypoint.sh
 # The application never runs as root: an unprivileged user is enough
 USER 1001:1001
 EXPOSE 8094
