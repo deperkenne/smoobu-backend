@@ -12,10 +12,9 @@ FROM eclipse-temurin:24-jre-alpine AS extract
 WORKDIR /builder
 COPY entrypoint.sh .
 COPY --from=build /src/application.jar .
-# L'application ne tourne jamais en root : un utilisateur sans privilèges suffit
+# The application never runs as root: an unprivileged user is enough
 USER 1001:1001
 EXPOSE 8094
-# MaxRAMPercentage : la JVM adapte sa mémoire à la limite du conteneur
-# script d'initialisation
-ENTRYPOINT ["entrypoint.sh"]
+# MaxRAMPercentage: the JVM sizes its heap according to the container memory limit
+ENTRYPOINT ["/builder/entrypoint.sh"]
 CMD ["java", "-XX:MaxRAMPercentage=75", "-jar", "application.jar"]
