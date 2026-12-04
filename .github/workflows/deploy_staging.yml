@@ -1,61 +1,76 @@
 
-# ─────────────────────────────────────────────────────────────────────────────
-# MODÈLE DE DÉPLOIEMENT — utilisé à l'identique par staging, préproduction et production.
+# =============================================================================
+# Reusable deployment workflow
 #
-# Il reçoit l'image déjà construite et la démarre sur le serveur de l'environnement
-# demandé. Il ne construit RIEN : l'image déployée en production est donc
-# exactement celle qui a été validée en staging et en préproduction.
+# Shared by every environment (staging, pre-production, production).
+# It deploys an image that has already been built and published by the CI
+# pipeline; it never builds anything itself. This guarantees that production
+# runs exactly the same artifact that was validated in the previous stages.
 #
-# Chaque environnement GitHub (Settings ▸ Environments) fournit ses propres réglages :
-#   Secrets   : SSH_HOST, SSH_USER, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS
-#   Variables : DEPLOY_DIR (dossier du docker-compose.yml sur le serveur)
-#               HEALTH_URL (adresse de contrôle, ex. http://localhost:8090/actuator/health)
-# ─────────────────────────────────────────────────────────────────────────────
-name: DeploymentStaging
+# Per-environment configuration lives in GitHub (Settings > Environments):
+#   Secrets   : SSH_HOST, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS
+#   Variables : SSH_USER, DEPLOY_DIR (directory holding docker-compose.yml and .env)
+#
+# Usage (from the caller workflow):
+#   uses: ./.github/workflows/deploy_staging.yml
+#   with:
+#     environment: staging
+#   secrets: inherit
+# =============================================================================
+name: Deployment
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: Environnement cible (staging, preproduction ou production)
+        description: Target GitHub environment (staging, preproduction or production)
         required: true
         type: string
       image:
-        description: Référence immuable de l'image (nom@sha256:...)
-        required: true
+        description: Image reference (optional; the deployment relies on BACKEND_TAG)
+        required: false
         type: string
 
+# Least-privilege token: read the repository and pull images from ghcr.io.
+# Note: the caller job's permissions act as an upper bound for these.
 permissions:
+  contents: read
   packages: read
 
 jobs:
   deploy:
-    name: Déployer sur ${{ inputs.environment }}
-    # La condition s'assure que le job ne s'exécute que si inputs.environment est 'staging'
-    if: inputs.environment == 'staging'
+    name: Deploy to ${{ inputs.environment }}
     runs-on: ubuntu-latest
-    # Rattache le job à l'environnement GitHub : c'est ici que s'appliquent
-    # ses secrets ET ses règles d'approbation manuelle.
-    environment: ${{ inputs.environment }}  # permet de charger le profil environement qui peut etre staging,preproduction ou prod
-    # Jamais deux déploiements en même temps sur un même environnement
+
+    # Binds the job to the GitHub environment: loads its secrets and variables
+    # and enforces its protection rules .
+    environment: ${{ inputs.environment }}
+
+    # Serializes deployments per environment. A new run waits for the current
+    # one to finish instead of cancelling it, so a deployment is never interrupted.
     concurrency:
       group: deploy-${{ inputs.environment }}
       cancel-in-progress: false
-    env:
-      IMAGE: ${{ inputs.image }}
-      # une fois l'environment destiner est charger github recupere toutes variable lie a cette environement
-      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
-      SERVER: ${{ vars.SSH_USER }}@${{ secrets.SSH_HOST }}
-      SSH_HOST: ${{ secrets.SSH_HOST }}
-      SSH_USER: ${{ vars.SSH_USER }}
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Préparer l'accès sécurisé au serveur
+      # Provides docker-compose.yml and the deployment scripts to the runner.
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # ci-deploy.sh copies docker-compose.yml and deploy.sh to the server over
+      # SSH (host key verified against SSH_KNOWN_HOSTS), then runs deploy.sh,
+      # which updates BACKEND_TAG, pulls the image and restarts the services.
+      - name: Deploy to the server
         env:
-          SERVER: ${{ vars.SSH_USER }}@${{ secrets.SSH_HOST }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+          # Image tag to deploy: the commit that triggered the pipeline.
           BACKEND_TAG: ${{ github.sha }}
+          # Credentials used by the server to pull the private image from ghcr.io.
+          # GITHUB_TOKEN is short-lived and expires when the job ends.
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/ci-deploy.sh
