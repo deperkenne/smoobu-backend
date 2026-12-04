@@ -40,19 +40,18 @@ fi
 # --- 2. Mise à jour de BACKEND_TAG dans le .env ----------------------
 echo "==> BACKEND_TAG=$BACKEND_TAG"
 if grep -q '^BACKEND_TAG=' "$ENV_FILE"; then
-  cd /home/userkenne/app
   grep -n "BACKEND_" .env
   sed -i "s/^BACKEND_TAG=.*/BACKEND_TAG=$BACKEND_TAG/" "$ENV_FILE"
 else
   echo "BACKEND_TAG=$BACKEND_TAG" >> "$ENV_FILE"
 fi
 
-# --- 3. Connexion à ghcr.io (image privée) ---------------------------
+#  Connexion à ghcr.io (image privée) ---------------------------
 # telecharge l'image dans l'entrepot ferme a cle (ghcr.io)
 echo "==> Connexion à ghcr.io"
 echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
 
-# --- 4. Téléchargement et redémarrage --------------------------------
+# --Téléchargement et redémarrage --------------------------------
 # il li docker-compose.yml  dans le dossier courant
 # il remplace les variables par les valeurs du .env . image: ghcr.io/kenne/ddclean-backend:${BACKEND_TAG}
 # devient ghcr.io/votre-compte/ddclean-backend:a1b2c3d…, le tag que le sed vient d'écrire.
