@@ -34,7 +34,6 @@ on:
 # Least-privilege token: read the repository and pull images from ghcr.io.
 # Note: the caller job's permissions act as an upper bound for these.
 permissions:
-  contents: read
   packages: read
 
 jobs:
