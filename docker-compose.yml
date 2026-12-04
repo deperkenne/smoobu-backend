@@ -62,7 +62,7 @@ services:
     networks:
        - keycloak-network
   backend:
-    image: ${BACKEND_IMAGE}
+    image: ${BACKEND_IMAGE}:${BACKEND_TAG}
     container_name: backend
     restart: unless-stopped
     environment:
