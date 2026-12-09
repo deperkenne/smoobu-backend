@@ -44,6 +44,7 @@ jobs:
     needs: test
     name: construction de l'image
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write  # Required to publish the image to GitHub Container Registry (ghcr.io)
