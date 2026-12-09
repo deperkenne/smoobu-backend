@@ -66,6 +66,8 @@ services:
   frontend:
     image: ${FRONTEND_IMAGE}:${FRONTEND_TAG:-latest}
     container_name: frontend
+    # Not started by a plain "docker compose up -d": deployed only by its own pipeline
+    profiles: ["frontend"]
     restart: unless-stopped
     networks:
       - keycloak-network          # same network as the main Caddy
