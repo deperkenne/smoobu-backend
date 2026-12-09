@@ -33,6 +33,7 @@ services:
       KC_HOSTNAME: https://${DOMAIN}/auth          #  l'adresse publique complète, avec /auth
       KC_PROXY_HEADERS: xforwarded
       KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"                    # expose /auth/health/ready on port 9000 (healthcheck)
     command:
       - start-dev
     depends_on:
@@ -44,15 +45,9 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-      start_period: 60s 
+      start_period: 60s
     networks:
         - keycloak-network
-    healthcheck:
-       test:  ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
-       interval: 30s
-       timeout: 10s
-       retries: 5
-       start_period: 60s
 
   caddy:
     image: ${CADDY_IMAGE}

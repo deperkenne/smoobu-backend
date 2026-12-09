@@ -74,9 +74,32 @@ echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
 echo "Pulling images"
 docker compose pull
 
+# Prints Keycloak's healthcheck results: status, number of consecutive failed
+# probes, the last probes (Docker keeps the 5 most recent) and the container logs.
+# Never fails, so it can run on the error path.
+keycloak_health() {
+  local container=keycloak   # container_name in docker-compose.yml (the service is "Keycloak")
+  echo "==> Keycloak health"
+  docker inspect --format \
+    'Status: {{.State.Health.Status}} | consecutive failed probes: {{.State.Health.FailingStreak}}' \
+    "$container" || true
+  docker inspect --format \
+    '{{range .State.Health.Log}}{{.Start}}  exit={{.ExitCode}}  {{.Output}}{{"\n"}}{{end}}' \
+    "$container" || true
+  echo "==> Keycloak logs (last 50 lines)"
+  docker logs --tail 50 "$container" 2>&1 || true
+}
+
+# The backend waits for a healthy Keycloak (depends_on: service_healthy):
+# if Keycloak never becomes healthy, "up" fails and the diagnostics are printed.
 echo "Restarting containers"
-docker compose up -d --remove-orphans
-docker inspect --format '{{json .State.Health}}' Keycloak | python3 -m json.tool
+if ! docker compose up -d --remove-orphans; then
+  keycloak_health
+  docker logout ghcr.io > /dev/null
+  echo "ERROR: containers failed to start" >&2
+  exit 1
+fi
+keycloak_health
 
 # Removes the stored registry credentials and dangling images to free disk space.
 docker logout ghcr.io > /dev/null
