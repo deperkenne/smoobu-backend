@@ -76,7 +76,7 @@ docker compose pull
 
 echo "Restarting containers"
 docker compose up -d --remove-orphans
-
+docker inspect --format '{{json .State.Health}}' Keycloak | python3 -m json.tool
 
 # Removes the stored registry credentials and dangling images to free disk space.
 docker logout ghcr.io > /dev/null
