@@ -59,6 +59,8 @@ SSH_OPTS=(
   -o UserKnownHostsFile="$KNOWN_HOSTS_FILE"
   -o StrictHostKeyChecking=yes        # Refuse to connect if the server's host key does not match (MITM protection)
   -o BatchMode=yes                    # Never prompt: fail instead of hanging the CI job
+  -o ConnectTimeout=15          # Give up if the server does not answer within 15 s
+  -o ServerAliveInterval=30     # Detect a dead connection during long remote commands
 )
 
 # Defensive normalization: strip stray whitespace/newlines that may have been
