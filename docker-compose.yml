@@ -97,6 +97,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy  # attend que Postgres accepte les connexions
+      keycloak:
+        condition: service_healthy
     networks:
       - keycloak-network
 
