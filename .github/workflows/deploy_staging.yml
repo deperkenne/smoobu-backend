@@ -44,6 +44,7 @@ jobs:
 
     # Binds the job to the GitHub environment: loads its secrets and variables
     # and enforces its protection rules .
+    timeout-minutes: 15
     environment: ${{ inputs.environment }}
 
     # Serializes deployments per environment. A new run waits for the current
