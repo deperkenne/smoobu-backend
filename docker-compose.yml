@@ -61,8 +61,23 @@ services:
        - caddy_config:/config
     networks:
        - keycloak-network
+
+  # React frontend: static files served by Caddy inside the image (port 8080)
+  frontend:
+    image: ${FRONTEND_IMAGE}:${FRONTEND_TAG:-latest}
+    container_name: frontend
+    restart: unless-stopped
+    networks:
+      - keycloak-network          # same network as the main Caddy
+    # No "ports:": only the main Caddy is exposed to the Internet
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:8080/" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   backend:
-    image: ${BACKEND_IMAGE}:${BACKEND_TAG}
+    image: ${BACKEND_IMAGE}:${BACKEND_TAG:-latest}
     container_name: backend
     restart: unless-stopped
     environment:
@@ -71,9 +86,19 @@ services:
       DB_URL: ${B_DB_URL}
       DB_USERNAME: ${B_POSTGRES_USER}
       DB_PASSWORD: ${B_POSTGRES_PASSWORD}
+      KEYCLOAK_ISSUER_URI: https://${DOMAIN}/auth/realms/orderManagement
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/orderManagement/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: order-management-app
+      KEYCLOAK_SERVER_URL: http://keycloak:8080/auth
+      KEYCLOAK_REALM: orderManagement
+      KEYCLOAK_ADMIN_CLIENT_ID: ddclean-backend
+      KEYCLOAK_ADMIN_SECRET: ${KEYCLOAK_ADMIN_SECRET}
+      APP_FRONTEND_URL: https://${DOMAIN} # represente l'adresse public en https, et non une adresse interne Docker comme http://frontend:8080
     depends_on:
       postgres:
         condition: service_healthy  # attend que Postgres accepte les connexions
+      keycloak:
+        condition: service_healthy
     networks:
       - keycloak-network
 
